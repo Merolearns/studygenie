@@ -295,6 +295,31 @@ def test_ai_evaluate_rejects_incomplete_feedback(monkeypatch):
     assert "incomplete" in result["error"]
 
 
+def test_ai_evaluate_accepts_empty_missed_for_complete_answer(monkeypatch):
+    # A complete answer has nothing missed, and the prompt invites the
+    # model to say so with an empty string — that used to be rejected
+    # as incomplete feedback, leaving the session stuck on a question
+    # the student had already answered.
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+
+    class Complete:
+        def generate_content(self, prompt):
+            import json
+            return type("Resp", (), {"text": json.dumps({
+                "covered": "explained inner joins fully",
+                "missed": "",
+                "suggestion": "try a left join next",
+                "followup": "When would you use a left join?"})})()
+
+    monkeypatch.setattr(ai, "_model", lambda: Complete())
+    result = ai.evaluate_coach_answer("What is a join?", "combines rows",
+                                      "DB", [{"title": "Joins"}])
+    assert result["enabled"] is True
+    assert "error" not in result
+    assert result["missed"] == ""
+    assert result["followup"] == "When would you use a left join?"
+
+
 def test_ai_evaluate_history_reaches_prompt(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
     monkeypatch.setattr(ai, "_model", lambda: FakeModel2())

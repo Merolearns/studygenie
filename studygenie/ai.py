@@ -390,10 +390,16 @@ def evaluate_coach_answer(question, answer, course_name, topics,
     data, error = _ask_json(model, prompt)
     if error:
         return {"enabled": True, "error": error}
-    for key in ("covered", "missed", "suggestion", "followup"):
+    for key in ("covered", "suggestion", "followup"):
         if not data.get(key):
             return {"enabled": True,
                     "error": "The AI returned incomplete feedback."}
+    if not isinstance(data.get("missed"), str):
+        # "missed" may legitimately be "" for a complete answer — the
+        # prompt invites an empty string there — so only a missing or
+        # non-string value is incomplete feedback.
+        return {"enabled": True,
+                "error": "The AI returned incomplete feedback."}
     return {"enabled": True, "covered": data["covered"],
             "missed": data["missed"], "suggestion": data["suggestion"],
             "followup": data["followup"]}
