@@ -281,9 +281,14 @@ def test_login_next_redirect_stays_on_site(raw_client):
     assert resp.status_code == 302
     assert resp.headers["Location"] == "/progress"
     client.post("/logout")
-    # absolute and protocol-relative URLs fall back to the dashboard
+    # absolute and protocol-relative URLs fall back to the dashboard;
+    # tab/newline/backslash variants too — downstream stripping used to
+    # collapse "/\t/evil" into "//evil" (and a raw newline 500'd)
     for bad in ("https://evil.example.com/phish",
-                "//evil.example.com/phish"):
+                "//evil.example.com/phish",
+                "/\t/evil.example.com/phish",
+                "/\n/evil.example.com/phish",
+                "/\\evil.example.com/phish"):
         resp = client.post(f"/login?next={bad}",
                            data={"email": "f@x.com",
                                  "password": "password123"})

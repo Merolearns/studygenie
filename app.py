@@ -135,6 +135,14 @@ def _safe_next_url(value):
     """
     if not value or not value.startswith("/") or value.startswith("//"):
         return None
+    # A tab or newline inside the path is stripped downstream (header
+    # handling, browsers), turning "/\t/evil" into the protocol-relative
+    # "//evil" this check exists to block; a raw newline crashes header
+    # serialization outright (500 instead of the dashboard fallback).
+    # Browsers also treat "\" as a path separator. No real in-app path
+    # contains whitespace, control characters, or backslashes.
+    if "\\" in value or any(ord(c) < 0x21 or ord(c) == 0x7F for c in value):
+        return None
     return value
 
 # Byte-size vs character-count limits (not interchangeable):
